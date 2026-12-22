@@ -1,0 +1,14 @@
+name = "allowance-relayer"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+RPC_URL = "https://base-rpc.publicnode.com"
+# Set after deploying the factory.
+FACTORY = "0x0000000000000000000000000000000000000000"
+# Smallest relayer fee accepted, in USDC atomic units ($0.005).
+MIN_FEE = "5000"
+
+# Secrets (wrangler secret put):
+#   RELAYER_KEY   private key of the relayer's hot wallet (holds a little Base ETH)
+#   RELAY_SECRET  shared secret PayBox injects as the X-Relay-Secret header
