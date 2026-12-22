@@ -1,0 +1,119 @@
+# Allowance for PayBox
+
+Give your agent a USDC budget on Base that it can't overspend.
+
+Your agent's PayBox wallet can normally spend everything in it. Allowance moves a budget into
+an onchain vault with limits that only **you** can change: a daily cap, a per-payment ceiling
+and a payments-per-hour limit. The agent can pay anyone within those limits. Anything outside
+them is refused by the contract, and the plugin tells the agent why in plain English
+("$18.02 of the $20.00 daily cap is already used. This payment fits again after 14:00 UTC").
+
+**Who it's for:** people who want an agent to handle small payments on its own (tips, API
+credits, bounties, reimbursements) without handing it their whole wallet.
+
+**You only need USDC.** No ETH, ever: a relayer pays the network fee and is repaid in USDC
+($0.10 at setup, $0.01 per payment, counted against your limits).
+
+- Plugin: Allowance, v0.3.1, private PayBox plugin (submitted; `<PLUGIN LINK>`)
+- Source: https://github.com/Rahat-ch/allowance-paybox
+- Live demo vault: [`0x2B42…A6a4`](https://basescan.org/address/0x2B42b870EfceF436ee1329ceE2f751d9e98EA6a4),
+  first payment [`0xe183…e8f8`](https://basescan.org/tx/0xe183ed2c6b4e073119c25ccdf9c4e1b061bd96fabcad83aec2bc086b96d2e8f8)
+
+## How it works
+
+```
+You (Owner wallet) ──one signature──▶ Setup page ──▶ Relayer ──▶ Allowance vault on Base
+                                                                 ▲   daily cap, per-payment
+Agent ──allowance_pay──▶ plugin dry run ──▶ PayBox signs ──▶ Relayer ──┘   ceiling, rate limit
+```
+
+1. **Setup (you, once).** The agent sends you a link. You connect your own wallet (MetaMask,
+   Coinbase Wallet, Rabby), pick limits, and sign one USDC authorization (EIP-3009). The relayer
+   creates and funds the vault. Your wallet is the Owner: only it can change limits, pause or
+   withdraw.
+2. **Paying (the agent).** `allowance_pay` first runs a dry run against the vault's own rules:
+   it returns "Allowed" with what's left today, a warning for new recipients, or a plain-English
+   block with the time it would fit again. If allowed, the agent signs an EIP-712 `Spend`
+   through PayBox, and the relayer submits it. The vault checks the signature and every limit
+   again, so the relayer can't change or replay anything.
+3. **Status.** `allowance_status` shows balance, budget left today, limits, recent payments and
+   the setup or top-up link.
+
+## Try it
+
+You need a PayBox account with an EVM wallet holding a few USDC on Base, and a separate
+personal wallet (the Owner) with a few USDC on Base.
+
+1. **Enable the plugin** in PayBox → Settings → Plugins → Allowance.
+2. **Create your vault:** open
+   `https://allowance-relayer.rahat-19b.workers.dev/setup?agent=<your PayBox EVM address>`
+   (or ask your agent for your Allowance status; it gives you this link), connect your Owner
+   wallet, keep the defaults ($5 in, $20/day, $10 per payment) and sign once.
+3. **Pay from an agent.** Payments need an agent that will sign a real USDC payment through
+   PayBox (see Known limitations). The one that works end to end today is a terminal agent
+   using the PayBox CLI:
+   ```
+   npx -y @paybox-sh/sdk@2.10.0 login
+   npx -y @paybox-sh/sdk@2.10.0 connect
+   cd e2e && pi --provider openrouter --model openai/gpt-5   # any shell agent; e2e/AGENTS.md is its guide
+   ```
+   Then: *"Check my Allowance status, then pay $1 to 0x… for coffee."* The agent shows the dry
+   run, you confirm, approve the signature in PayBox, and get a Basescan link.
+
+Status, dry runs and limit checks work from any PayBox agent, including Claude and Grok.
+
+## What's in the repo
+
+| Path | What |
+|---|---|
+| `contracts/` | `Allowance.sol` vault and factory (Foundry). Added for PayBox: wildcard payee, `spendWithSig` (EIP-712, relayer fee counted against limits), Owner-signed `createWithAuth` and `topUpWithAuth` (EIP-3009). 34 unit tests + 13 fork tests against real Base USDC. |
+| `plugin/` | The PayBox plugin (starter 1.0.5): `allowance_status`, `allowance_pay`. |
+| `relayer/` | Cloudflare Worker: the setup page, and `/relay`, which simulates every call first and only submits ones that would succeed. Agent spends need a secret that PayBox injects as a header. |
+| `e2e/AGENTS.md` | Instructions a terminal agent follows to pay through the PayBox CLI. |
+
+Deployed on Base: factory [`0x26d3…ED4b`](https://basescan.org/address/0x26d313e5aEbDB4B3C79A5a328b86d6600e3EED4b).
+The vault contract is adapted from my earlier hackathon project, Allowance (Sepolia, mock USDC).
+
+## Time spent
+
+About **2h30m** of the 4h: 35 min discovery and scoping, then about 1h55m building, testing and
+publishing, of which roughly 30 min went to working around agent signing problems (below).
+
+## Key tradeoffs
+
+- **A vault instead of PayBox settings.** PayBox has no per-wallet spending limits, and limits
+  in the plugin alone would be advice the agent could ignore. A contract enforces them no matter
+  which agent or client calls it.
+- **Gasless through my own relayer.** Paymasters would require turning the PayBox wallet into a
+  smart account (clashes with PayBox's x402 flow), and PayBox doesn't pay gas for plugin
+  transactions. A small relayer repaid in USDC keeps "you only need USDC" true. The cost is one
+  more service to trust for availability, but not for funds: it can only submit what was signed.
+- **The Owner funds the vault, not the agent.** My first design had the agent's PayBox wallet
+  sign the setup. Agents refused (below), and it was backwards anyway: it's your money, so your
+  own wallet signs it once on a web page.
+- **Two tools.** Setup and top-ups moved to the web page, so the agent only has `status` and `pay`.
+- **Cut for time:** Owner controls on the page (pause, change limits, withdraw are Basescan
+  write-contract links for now), allowlists, approval-pending payments, swaps.
+
+## Known limitations
+
+- **Claude won't make the payment.** Claude.ai refuses any real crypto transfer through
+  PayBox, even PayBox's own `request_transfer`, even when the user will approve it. This matches
+  Anthropic's connector policy, which excludes connectors that "transfer money, cryptocurrency,
+  or other financial assets"
+  ([review criteria](https://claude.com/docs/connectors/building/review-criteria)). No setting
+  changes it. Claude can still check status and run dry runs.
+- **Grok's connector can't sign through PayBox.** The signing window fails with
+  `"moonx_sign" is not a tool of this app's server`: Grok blocks the hidden tools PayBox's
+  window uses. This is a PayBox/Grok issue, not the plugin's.
+- **So payments currently need a terminal agent with the PayBox CLI**, which signs locally.
+  This is PayBox's documented path for shell agents, and it's how the live payment above was made.
+- **Only USDC inside the vault is protected.** USDC left in the PayBox wallet itself can still be
+  spent through other tools. `allowance_status` shows both amounts.
+- **The relayer needs a keyed RPC.** Public Base endpoints throttle Cloudflare's shared IPs
+  (13 s hangs), so it uses a keyed endpoint first.
+- **Uploading a new plugin version turns it off** in each user's PayBox settings until it's
+  re-enabled.
+- Vault contracts created by the factory aren't individually verified on Basescan, so the
+  Owner's write-contract link may need the ABI from `contracts/`.
+- No security audit. It holds small amounts by design; use small amounts.
