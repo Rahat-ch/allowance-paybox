@@ -17,6 +17,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import setupPage from "./setup.html";
+import setupScript from "./setup-bundle.txt";
 
 interface Env {
   RPC_URL: string;
@@ -124,6 +125,11 @@ export default {
     if (request.method === "GET" && (path === "/" || path === "/setup")) {
       return new Response(setupPage.replace("__FACTORY__", env.FACTORY), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+    if (request.method === "GET" && path === "/setup.js") {
+      return new Response(setupScript, {
+        headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300" },
       });
     }
     if (request.method !== "POST" || path !== "/relay") return json(404, { error: "NotFound" });

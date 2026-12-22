@@ -6,8 +6,9 @@
   "packageManager": "pnpm@11.11.0",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "deploy": "pnpm build:page && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "build:page": "esbuild page/setup.js --bundle --format=esm --target=es2022 --minify --outfile=src/setup-bundle.txt"
   },
   "dependencies": {
     "viem": "2.51.3"
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "4.20251217.0",
     "typescript": "5.9.3",
-    "wrangler": "4.54.0"
+    "wrangler": "4.54.0",
+    "esbuild": "0.28.2"
   }
 }

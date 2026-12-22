@@ -22,7 +22,7 @@ import {
 } from "./chain.js";
 
 const PROTOCOL_VERSION = "2026-07-28";
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 
 const INSTRUCTIONS = [
   "Allowance pays USDC on Base from the user's vault, within limits only their own Owner wallet can change. $0.01 fee per payment; no ETH needed.",

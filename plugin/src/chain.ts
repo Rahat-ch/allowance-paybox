@@ -17,8 +17,8 @@ export const RPC_URL = "https://base-rpc.publicnode.com";
 export const RELAYER_URL = "https://allowance-relayer.rahat-19b.workers.dev/relay";
 export const SETUP_URL = "https://allowance-relayer.rahat-19b.workers.dev/setup";
 export const EXPLORER = "https://basescan.org";
-// Production factory. Set the FACTORY variable in the PayBox portal to point at a test factory.
-export const FACTORY: Address = getAddress(process.env.FACTORY ?? "0xA688CD7b377A00B879d6eBdcDC4820E35c52e0e8");
+// The Allowance factory on Base. A FACTORY variable in the PayBox portal overrides it (for test deployments).
+export const FACTORY: Address = getAddress(process.env.FACTORY ?? "0x26d313e5aEbDB4B3C79A5a328b86d6600e3EED4b");
 export const RELAYER_FEE = 10_000n; // $0.01 in USDC atomic units, paid to the Relayer per action
 export const LOG_WINDOW = 49_000n; // blocks per eth_getLogs (publicnode allows 50k), about 27 hours on Base
 
