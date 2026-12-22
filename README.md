@@ -14,7 +14,10 @@ credits, bounties, reimbursements) without handing it their whole wallet.
 **You only need USDC.** No ETH, ever: a relayer pays the network fee and is repaid in USDC
 ($0.10 at setup, $0.01 per payment, counted against your limits).
 
-- Plugin: Allowance, v0.3.1, private PayBox plugin (submitted; `<PLUGIN LINK>`)
+- Plugin: **Allowance** v0.3.2, submitted to PayBox for review (plugin id
+  `efd2895c-7970-46e6-8dd5-d025dfab5c66`). PayBox has no per-plugin link: until it approves the
+  plugin, only the developer account sees it. Once approved, it's under
+  [app.paybox.sh/plugins](https://app.paybox.sh/plugins) → Community plugins → search "Allowance".
 - Source: https://github.com/Rahat-ch/allowance-paybox
 - Live demo vault: [`0x2B42…A6a4`](https://basescan.org/address/0x2B42b870EfceF436ee1329ceE2f751d9e98EA6a4).
   Payments: [`0xe183…e8f8`](https://basescan.org/tx/0xe183ed2c6b4e073119c25ccdf9c4e1b061bd96fabcad83aec2bc086b96d2e8f8)
