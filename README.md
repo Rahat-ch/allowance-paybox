@@ -16,8 +16,10 @@ credits, bounties, reimbursements) without handing it their whole wallet.
 
 - Plugin: Allowance, v0.3.1, private PayBox plugin (submitted; `<PLUGIN LINK>`)
 - Source: https://github.com/Rahat-ch/allowance-paybox
-- Live demo vault: [`0x2B42…A6a4`](https://basescan.org/address/0x2B42b870EfceF436ee1329ceE2f751d9e98EA6a4),
-  first payment [`0xe183…e8f8`](https://basescan.org/tx/0xe183ed2c6b4e073119c25ccdf9c4e1b061bd96fabcad83aec2bc086b96d2e8f8)
+- Live demo vault: [`0x2B42…A6a4`](https://basescan.org/address/0x2B42b870EfceF436ee1329ceE2f751d9e98EA6a4).
+  Payments: [`0xe183…e8f8`](https://basescan.org/tx/0xe183ed2c6b4e073119c25ccdf9c4e1b061bd96fabcad83aec2bc086b96d2e8f8)
+  ($1, confirmed in chat) and [`0xefee…3e78`](https://basescan.org/tx/0xefee7501a6a87c64064cc906b93d42c023790702a203f305f2202ba5a31b3e78)
+  ($0.50 to a known recipient: the agent paid on its own, no approval and no ETH)
 
 ## How it works
 
@@ -57,8 +59,11 @@ personal wallet (the Owner) with a few USDC on Base.
    npx -y @paybox-sh/sdk@2.10.0 connect
    cd e2e && pi --provider openrouter --model openai/gpt-5   # any shell agent; e2e/AGENTS.md is its guide
    ```
-   Then: *"Check my Allowance status, then pay $1 to 0x… for coffee."* The agent shows the dry
-   run, you confirm, approve the signature in PayBox, and get a Basescan link.
+   Then: *"Pay $1 to 0x… for coffee."* The agent runs the dry run, signs and submits, and
+   returns a Basescan link. Within your limits it doesn't ask you: that's the point of setting
+   them. It confirms only a first payment to a new address, and anything over a limit is refused
+   with the reason. (If your PayBox access for the CLI is set to "Approve in PayBox", each
+   signature also waits for your passkey.)
 
 Status, dry runs and limit checks work from any PayBox agent, including Claude and Grok.
 
@@ -76,7 +81,7 @@ The vault contract is adapted from my earlier hackathon project, Allowance (Sepo
 
 ## Time spent
 
-About **2h30m** of the 4h: 35 min discovery and scoping, then about 1h55m building, testing and
+About **2h35m** of the 4h: 35 min discovery and scoping, then about 2h building, testing and
 publishing, of which roughly 30 min went to working around agent signing problems (below).
 
 ## Key tradeoffs
