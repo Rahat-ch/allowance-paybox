@@ -27,6 +27,9 @@ credits, bounties, reimbursements) without handing it their whole wallet.
   ($0.25 from a single Telegram message to a Hermes agent that had only been given the
   `/agents.md` link).
 
+
+![A Hermes agent in Telegram, given only the /agents.md link, pays $0.25 from the vault on Base](docs/telegram-demo.png)
+
 ## How it works
 
 ```
