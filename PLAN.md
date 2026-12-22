@@ -53,3 +53,11 @@ About 35 minutes of discovery and scoping are done (December 17). That leaves ab
 
 ## Cut, or listed as next steps in the README
 x402, the cost planner, a 7-day window, the allowlist, a pending tier, ENS owners, timelocked owner actions, the $5 warn tier.
+
+## Block 1 results (2026-12-21)
+- Skeleton v0.1.0 is uploaded, passed the hosted checks, and is submitted and enabled privately. `allowance_status` ran in the hosted sandbox in 3.4s and reached Base through publicnode.
+- Gas: PayBox does NOT pay gas for plugin proposals. The 0.01 USDC self-transfer failed with "wallet has 0 ETH but about 0.00000057 ETH is required"; no funds moved.
+- Typed data: PayBox `request_wallet_sign` with op typedData signed an EIP-712 `Spend` for a custom domain (Allowance v1, chain 8453, a made-up verifyingContract). `cast wallet verify` recovered 0xB3eb…B67F.
+- Signer: PayBox signs as the plain EOA the agent passes as `sender` (nonce 0, no code).
+- Agent: Grok can't sign. The embedded signing window fails with `"moonx_resolve_binding" is not a tool of this app's server`, and requests stay at pending_signature. Switched the E2E agent to Claude, where signing works.
+- Decision: build the Relayer route (Block 2 relayer items are in).
