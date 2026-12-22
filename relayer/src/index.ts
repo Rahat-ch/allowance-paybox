@@ -6,6 +6,7 @@ import {
   ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
+  fallback,
   getAddress,
   http,
   isAddress,
@@ -23,6 +24,7 @@ interface Env {
   MIN_FEE: string;
   MIN_CREATE_FEE: string;
   RELAYER_KEY: string;
+  PRIMARY_RPC?: string;
   RELAY_SECRET: string;
 }
 
@@ -126,6 +128,8 @@ export default {
     }
     if (request.method !== "POST" || path !== "/relay") return json(404, { error: "NotFound" });
 
+    const t0 = Date.now();
+    const lap = (label: string) => console.log(`${label} +${Date.now() - t0}ms`);
     try {
       const body = (await request.json()) as Body;
       // Setup and top-ups are signed by the Owner's own wallet and pay their own fee, so the setup page may
@@ -135,7 +139,12 @@ export default {
       }
       const minFee = BigInt(env.MIN_FEE);
       const factory = addr(env.FACTORY, "FACTORY");
-      const transport = http(env.RPC_URL, { timeout: 4_000, retryCount: 1 });
+      // A keyed RPC (PRIMARY_RPC secret) first: free public endpoints throttle Cloudflare's shared IPs at random.
+      const transport = fallback([
+        ...(env.PRIMARY_RPC ? [http(env.PRIMARY_RPC, { timeout: 2_500, retryCount: 1 })] : []),
+        http("https://mainnet.base.org", { timeout: 2_500, retryCount: 0 }),
+        http(env.RPC_URL, { timeout: 2_500, retryCount: 0 }),
+      ]);
       const pub = createPublicClient({ chain: base, transport });
       const account = privateKeyToAccount(env.RELAYER_KEY as Hex);
       const wallet = createWalletClient({ chain: base, transport, account });
@@ -165,8 +174,11 @@ export default {
       } else if (body.action === "spend" || body.action === "topup") {
         // Only vaults our factory created.
         const vault = addr(body.vault, "vault");
+        lap("start");
         const agent = await pub.readContract({ address: vault, abi: vaultAbi, functionName: "agent" });
+        lap("agent");
         const known = await pub.readContract({ address: factory, abi: factoryAbi, functionName: "allowanceOfAgent", args: [agent] });
+        lap("known");
         if (getAddress(known) !== vault) throw new HttpError(400, "vault was not created by the Allowance factory");
         const fee = uint(body.fee, "fee");
         if (fee < minFee) throw new HttpError(400, `fee below ${minFee}`);
@@ -186,9 +198,12 @@ export default {
       // Simulate first: a call that would revert costs nothing and returns the exact contract error.
       try {
         await pub.simulateContract(call);
+        lap("simulated");
       } catch (error) {
+        lap("simulate-reverted");
         return json(422, { ok: false, ...revertInfo(error) });
       }
+      lap("writing");
       const hash = await wallet.writeContract(call as Parameters<typeof wallet.writeContract>[0]);
       return json(200, { ok: true, hash });
     } catch (error) {
