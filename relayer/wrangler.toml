@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [vars]
 RPC_URL = "https://base-rpc.publicnode.com"
 # Set after deploying the factory.
-FACTORY = "0x0000000000000000000000000000000000000000"
+FACTORY = "0x16173f69f4169EeAeE22daB262CD5ef64A6D8DC2"
 # Smallest relayer fee accepted, in USDC atomic units ($0.005).
 MIN_FEE = "5000"
 
