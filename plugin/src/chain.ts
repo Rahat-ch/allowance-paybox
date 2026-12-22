@@ -15,9 +15,10 @@ export const CHAIN_ID = "eip155:8453";
 export const USDC: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const RPC_URL = "https://base-rpc.publicnode.com";
 export const RELAYER_URL = "https://allowance-relayer.rahat-19b.workers.dev/relay";
+export const SETUP_URL = "https://allowance-relayer.rahat-19b.workers.dev/setup";
 export const EXPLORER = "https://basescan.org";
 // Production factory. Set the FACTORY variable in the PayBox portal to point at a test factory.
-export const FACTORY: Address = getAddress(process.env.FACTORY ?? "0xe09D544865572484A00938524FF68DAE2A82A605");
+export const FACTORY: Address = getAddress(process.env.FACTORY ?? "0xA688CD7b377A00B879d6eBdcDC4820E35c52e0e8");
 export const RELAYER_FEE = 10_000n; // $0.01 in USDC atomic units, paid to the Relayer per action
 export const LOG_WINDOW = 49_000n; // blocks per eth_getLogs (publicnode allows 50k), about 27 hours on Base
 
@@ -26,7 +27,6 @@ export const erc20Abi = parseAbi(["function balanceOf(address) view returns (uin
 const policyTuple = "(uint128 dailyCap,uint128 autoLimit,uint128 hardCeiling,uint32 velocityLimit)";
 export const factoryAbi = parseAbi([
   "function allowanceOfAgent(address) view returns (address)",
-  `function setupNonce((address owner,uint64 agentExpiry,address token,${policyTuple} policy,uint256 fee) s) view returns (bytes32)`,
 ]);
 
 export const vaultAbi = parseAbi([

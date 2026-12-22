@@ -5,10 +5,12 @@ compatibility_date = "2026-12-01"
 [vars]
 RPC_URL = "https://base-rpc.publicnode.com"
 # Set after deploying the factory.
-FACTORY = "0x16173f69f4169EeAeE22daB262CD5ef64A6D8DC2"
+FACTORY = "0x26d313e5aEbDB4B3C79A5a328b86d6600e3EED4b"
 # Smallest relayer fee accepted, in USDC atomic units ($0.005).
 MIN_FEE = "5000"
+# Smallest setup fee accepted ($0.05); creating a vault costs ~3.8M gas.
+MIN_CREATE_FEE = "50000"
 
 # Secrets (wrangler secret put):
 #   RELAYER_KEY   private key of the relayer's hot wallet (holds a little Base ETH)
-#   RELAY_SECRET  shared secret PayBox injects as the X-Relay-Secret header
+#   RELAY_SECRET  shared secret PayBox injects as the X-Relay-Secret header (required for spends)

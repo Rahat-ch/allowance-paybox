@@ -22,7 +22,8 @@ contract AllowanceSignedForkTest is Test {
     AllowanceFactory factory;
     uint256 agentPk = 0xA11CE;
     address agent;
-    address owner = makeAddr("owner");
+    uint256 ownerPk = uint256(keccak256("allowance-test-owner"));
+    address owner;
     address relayer = makeAddr("relayer");
     address shop = makeAddr("shop");
 
@@ -31,12 +32,14 @@ contract AllowanceSignedForkTest is Test {
     function setUp() public {
         if (block.chainid != 8453) vm.skip(true);
         agent = vm.addr(agentPk);
+        owner = vm.addr(ownerPk);
         factory = new AllowanceFactory();
-        deal(USDC, agent, 25e6);
+        deal(USDC, owner, 25e6);
     }
 
     function _setup() internal view returns (AllowanceFactory.SignedSetup memory s) {
         s.owner = owner;
+        s.agent = agent;
         s.agentExpiry = uint64(block.timestamp + 90 days);
         s.token = IERC20(USDC);
         // $20/day, $10 per payment, never pending, 10 spends/hour
@@ -45,9 +48,9 @@ contract AllowanceSignedForkTest is Test {
     }
 
     function _signReceive(address to, uint256 value, bytes32 nonce) internal view returns (bytes memory) {
-        bytes32 structHash = keccak256(abi.encode(RECEIVE_TYPEHASH, agent, to, value, 0, type(uint256).max, nonce));
+        bytes32 structHash = keccak256(abi.encode(RECEIVE_TYPEHASH, owner, to, value, 0, type(uint256).max, nonce));
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", IUSDC(USDC).DOMAIN_SEPARATOR(), structHash));
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(agentPk, digest);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(ownerPk, digest);
         return abi.encodePacked(r, s, v);
     }
 
@@ -55,7 +58,7 @@ contract AllowanceSignedForkTest is Test {
         AllowanceFactory.SignedSetup memory s = _setup();
         bytes memory sig = _signReceive(address(factory), value, factory.setupNonce(s));
         vm.prank(relayer);
-        a = factory.createWithAuth(s, agent, value, 0, type(uint256).max, sig);
+        a = factory.createWithAuth(s, value, 0, type(uint256).max, sig);
     }
 
     function _signSpend(Allowance a, uint256 pk, bytes32 id, address payee, uint256 amount, string memory memo, uint256 deadline)
@@ -93,18 +96,18 @@ contract AllowanceSignedForkTest is Test {
         assertEq(a.agent(), agent);
         assertEq(IERC20(USDC).balanceOf(address(a)), 5e6 - FEE);
         assertEq(IERC20(USDC).balanceOf(relayer), FEE);
-        assertEq(IERC20(USDC).balanceOf(agent), 20e6);
+        assertEq(IERC20(USDC).balanceOf(owner), 20e6);
         assertEq(factory.allowanceOfAgent(agent), address(a));
         assertTrue(a.isPayee(a.ANY_PAYEE()));
     }
 
-    function test_relayerCannotSwapOwner() public {
+    function test_relayerCannotSwapAgent() public {
         AllowanceFactory.SignedSetup memory s = _setup();
         bytes memory sig = _signReceive(address(factory), 5e6, factory.setupNonce(s));
-        s.owner = relayer; // tamper
+        s.agent = relayer; // tamper: try to hand the vault to someone else
         vm.prank(relayer);
         vm.expectRevert(); // USDC: invalid signature
-        factory.createWithAuth(s, agent, 5e6, 0, type(uint256).max, sig);
+        factory.createWithAuth(s, 5e6, 0, type(uint256).max, sig);
     }
 
     function test_relayerCannotRaiseFee() public {
@@ -113,15 +116,15 @@ contract AllowanceSignedForkTest is Test {
         s.fee = 1e6; // tamper
         vm.prank(relayer);
         vm.expectRevert();
-        factory.createWithAuth(s, agent, 5e6, 0, type(uint256).max, sig);
+        factory.createWithAuth(s, 5e6, 0, type(uint256).max, sig);
     }
 
     function test_ownerMustNotBeAgent() public {
         AllowanceFactory.SignedSetup memory s = _setup();
-        s.owner = agent;
+        s.agent = owner;
         bytes memory sig = _signReceive(address(factory), 5e6, factory.setupNonce(s));
         vm.expectRevert(AllowanceFactory.OwnerIsAgent.selector);
-        factory.createWithAuth(s, agent, 5e6, 0, type(uint256).max, sig);
+        factory.createWithAuth(s, 5e6, 0, type(uint256).max, sig);
     }
 
     // ---------------------------------------------------------------- spend
@@ -206,7 +209,7 @@ contract AllowanceSignedForkTest is Test {
         bytes memory sig = _signReceive(address(a), 4e6, keccak256(abi.encode(address(a), FEE, salt)));
         uint256 before = IERC20(USDC).balanceOf(address(a));
         vm.prank(relayer);
-        a.topUpWithAuth(agent, 4e6, FEE, 0, type(uint256).max, salt, sig);
+        a.topUpWithAuth(owner, 4e6, FEE, 0, type(uint256).max, salt, sig);
         assertEq(IERC20(USDC).balanceOf(address(a)) - before, 4e6 - FEE);
     }
 }

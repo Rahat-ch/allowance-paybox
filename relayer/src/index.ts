@@ -15,20 +15,22 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
+import setupPage from "./setup.html";
 
 interface Env {
   RPC_URL: string;
   FACTORY: string;
   MIN_FEE: string;
+  MIN_CREATE_FEE: string;
   RELAYER_KEY: string;
   RELAY_SECRET: string;
 }
 
 const policyTuple = "(uint128 dailyCap,uint128 autoLimit,uint128 hardCeiling,uint32 velocityLimit)";
-const setupTuple = `(address owner,uint64 agentExpiry,address token,${policyTuple} policy,uint256 fee)`;
+const setupTuple = `(address owner,address agent,uint64 agentExpiry,address token,${policyTuple} policy,uint256 fee)`;
 
 export const factoryAbi = parseAbi([
-  `function createWithAuth(${setupTuple} s,address from,uint256 value,uint256 validAfter,uint256 validBefore,bytes signature) returns (address)`,
+  `function createWithAuth(${setupTuple} s,uint256 value,uint256 validAfter,uint256 validBefore,bytes signature) returns (address)`,
   "function allowanceOfAgent(address) view returns (address)",
   "error AgentTaken(address agent, address allowance)",
   "error FeeTooHigh(uint256 fee, uint256 value)",
@@ -56,12 +58,13 @@ export const vaultAbi = parseAbi([
 ]);
 
 type Body =
-  | { action: "create"; setup: Setup; from: string; value: string; validAfter: string; validBefore: string; signature: string }
+  | { action: "create"; setup: Setup; value: string; validAfter: string; validBefore: string; signature: string }
   | { action: "spend"; vault: string; requestId: string; payee: string; amount: string; fee: string; memo: string; deadline: string; signature: string }
   | { action: "topup"; vault: string; from: string; value: string; fee: string; validAfter: string; validBefore: string; salt: string; signature: string };
 
 type Setup = {
   owner: string;
+  agent: string;
   agentExpiry: string;
   token: string;
   policy: { dailyCap: string; autoLimit: string; hardCeiling: string; velocityLimit: string };
@@ -115,11 +118,21 @@ function revertInfo(error: unknown) {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method !== "POST" || new URL(request.url).pathname !== "/relay") return json(404, { error: "NotFound" });
-    if (!safeEqual(request.headers.get("x-relay-secret") ?? "", env.RELAY_SECRET)) return json(401, { error: "Unauthorized" });
+    const path = new URL(request.url).pathname;
+    if (request.method === "GET" && (path === "/" || path === "/setup")) {
+      return new Response(setupPage.replace("__FACTORY__", env.FACTORY), {
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+    if (request.method !== "POST" || path !== "/relay") return json(404, { error: "NotFound" });
 
     try {
       const body = (await request.json()) as Body;
+      // Setup and top-ups are signed by the Owner's own wallet and pay their own fee, so the setup page may
+      // send them. Agent spends come only from the plugin, through PayBox, which adds the shared secret.
+      if (body.action === "spend" && !safeEqual(request.headers.get("x-relay-secret") ?? "", env.RELAY_SECRET)) {
+        return json(401, { error: "Unauthorized" });
+      }
       const minFee = BigInt(env.MIN_FEE);
       const factory = addr(env.FACTORY, "FACTORY");
       const transport = http(env.RPC_URL, { timeout: 4_000, retryCount: 1 });
@@ -132,6 +145,7 @@ export default {
         const s = body.setup;
         const setup = {
           owner: addr(s.owner, "owner"),
+          agent: addr(s.agent, "agent"),
           agentExpiry: uint(s.agentExpiry, "agentExpiry"),
           token: addr(s.token, "token"),
           policy: {
@@ -142,10 +156,11 @@ export default {
           },
           fee: uint(s.fee, "fee"),
         };
-        if (setup.fee < minFee) throw new HttpError(400, `fee below ${minFee}`);
+        // Creating a vault costs ~3.8M gas, so setup carries a larger fee than a payment.
+        if (setup.fee < BigInt(env.MIN_CREATE_FEE)) throw new HttpError(400, `fee below ${env.MIN_CREATE_FEE}`);
         call = {
           address: factory, abi: factoryAbi, functionName: "createWithAuth", account,
-          args: [setup, addr(body.from, "from"), uint(body.value, "value"), uint(body.validAfter, "validAfter"), uint(body.validBefore, "validBefore"), hex(body.signature, "signature")],
+          args: [setup, uint(body.value, "value"), uint(body.validAfter, "validAfter"), uint(body.validBefore, "validBefore"), hex(body.signature, "signature")],
         };
       } else if (body.action === "spend" || body.action === "topup") {
         // Only vaults our factory created.

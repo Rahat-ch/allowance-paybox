@@ -66,35 +66,35 @@ contract AllowanceFactory {
         }
     }
 
-    /// What the Agent's EIP-3009 authorization commits to, besides the transfer itself.
+    /// What the Owner's EIP-3009 authorization commits to, besides the transfer itself.
     struct SignedSetup {
-        address owner; // the human's own wallet; never the Agent
+        address owner; // the human's own wallet: signs, funds, and alone can change the Policy
+        address agent; // the agent's wallet (e.g. PayBox); can only spend within the Policy
         uint64 agentExpiry;
         IERC20 token; // must implement EIP-3009 (USDC)
         Allowance.Policy policy;
         uint256 fee; // paid to msg.sender (the Relayer) out of `value`
     }
 
-    /// @notice Gasless onboarding: the Agent wallet (`from`) signs one USDC ReceiveWithAuthorization to this
-    ///         factory, and anyone submits it. The Allowance is created with `from` as Agent, `s.owner` as Owner,
+    /// @notice Gasless onboarding: the Owner signs one USDC ReceiveWithAuthorization to this factory from their
+    ///         own wallet, and anyone submits it. The Allowance is created for `s.agent`, owned by `s.owner`,
     ///         any payee allowed, and funded with `value - s.fee`.
     /// @dev The authorization's nonce must equal setupNonce(s), so a Relayer can't reuse the signature with a
-    ///      different Owner, Policy or fee: USDC would reject it.
+    ///      different Agent, Policy or fee: USDC would reject it.
     function createWithAuth(
         SignedSetup calldata s,
-        address from,
         uint256 value,
         uint256 validAfter,
         uint256 validBefore,
         bytes calldata signature
     ) external returns (Allowance a) {
         if (s.fee > value) revert FeeTooHigh(s.fee, value);
-        if (s.owner == from) revert OwnerIsAgent();
+        if (s.owner == s.agent) revert OwnerIsAgent();
         IERC3009(address(s.token)).receiveWithAuthorization(
-            from, address(this), value, validAfter, validBefore, setupNonce(s), signature
+            s.owner, address(this), value, validAfter, validBefore, setupNonce(s), signature
         );
         address[] memory payees = new address[](1); // [ANY_PAYEE]
-        a = _deploy(s.owner, from, s.agentExpiry, s.token, s.policy, payees, address(0), new Allowance.SwapInit[](0));
+        a = _deploy(s.owner, s.agent, s.agentExpiry, s.token, s.policy, payees, address(0), new Allowance.SwapInit[](0));
         s.token.safeTransfer(address(a), value - s.fee);
         if (s.fee > 0) {
             s.token.safeTransfer(msg.sender, s.fee);
@@ -102,9 +102,9 @@ contract AllowanceFactory {
         }
     }
 
-    /// @notice The EIP-3009 nonce the Agent signs for createWithAuth.
+    /// @notice The EIP-3009 nonce the Owner signs for createWithAuth.
     function setupNonce(SignedSetup calldata s) public view returns (bytes32) {
-        return keccak256(abi.encode(address(this), s.owner, s.agentExpiry, s.token, s.policy, s.fee));
+        return keccak256(abi.encode(address(this), s.owner, s.agent, s.agentExpiry, s.token, s.policy, s.fee));
     }
 
     function allowancesOf(address owner) external view returns (address[] memory) {
