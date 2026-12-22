@@ -22,7 +22,10 @@ credits, bounties, reimbursements) without handing it their whole wallet.
 - Live demo vault: [`0x2B42…A6a4`](https://basescan.org/address/0x2B42b870EfceF436ee1329ceE2f751d9e98EA6a4).
   Payments: [`0xe183…e8f8`](https://basescan.org/tx/0xe183ed2c6b4e073119c25ccdf9c4e1b061bd96fabcad83aec2bc086b96d2e8f8)
   ($1, confirmed in chat) and [`0xefee…3e78`](https://basescan.org/tx/0xefee7501a6a87c64064cc906b93d42c023790702a203f305f2202ba5a31b3e78)
-  ($0.50 to a known recipient: the agent paid on its own, no approval and no ETH)
+  ($0.50 to a known recipient: the agent paid on its own, no approval and no ETH) and
+  [`0x605e…afb2`](https://basescan.org/tx/0x605e7ef88eaf1b99b970720464815337241a8511391b53c54cd2f7f4bd77afb2)
+  ($0.25 from a single Telegram message to a Hermes agent that had only been given the
+  `/agents.md` link).
 
 ## How it works
 
@@ -106,6 +109,14 @@ publishing, of which roughly 30 min went to working around agent signing problem
 - **Cut for time:** allowlists, approval-pending payments, swaps, renewing agent access from the page.
 
 ## Known limitations
+
+- **The MCP route doesn't reach the plugin outside the signing-window clients.** Tested with a
+  Hermes agent connected to PayBox over MCP: it couldn't find `allowance_status` or
+  `allowance_pay`, fell back to PayBox's own `request_transfer` (which pays straight from the
+  wallet and skips the vault), and that stalled waiting for a signing window Telegram can't
+  show. Nothing moved. The lesson is the same as the next point: an agent with direct
+  wallet access can go around the vault, so keep the PayBox wallet's own balance small and
+  use the CLI path through `/agents.md`.
 
 - **Claude won't make the payment.** Claude.ai refuses any real crypto transfer through
   PayBox, even PayBox's own `request_transfer`, even when the user will approve it. This matches
