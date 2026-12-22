@@ -2,6 +2,11 @@ name = "allowance-relayer"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true
+
 [vars]
 RPC_URL = "https://base-rpc.publicnode.com"
 # Set after deploying the factory.

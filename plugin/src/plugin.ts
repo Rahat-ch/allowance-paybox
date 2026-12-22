@@ -22,8 +22,8 @@ import {
 } from "./chain.js";
 
 const PROTOCOL_VERSION = "2026-07-28";
-const GUIDE_URL = "https://github.com/Rahat-ch/allowance-paybox#try-it";
-const VERSION = "0.3.1";
+const GUIDE_URL = "https://allowance-relayer.rahat-19b.workers.dev/agents.md";
+const VERSION = "0.3.2";
 
 const INSTRUCTIONS = [
   "Allowance pays USDC on Base from the user's vault, within limits only their own Owner wallet can change. $0.01 fee per payment; no ETH needed.",
@@ -60,7 +60,7 @@ function reply(out: Output, extraText: string[] = []) {
   if (out.link) lines.push(out.link);
   if (out.status === "sign") {
     lines.push("Next: request_wallet_sign (op typedData) with typedData, then call allowance_pay again with resume + signature.");
-    lines.push(`Agents that can't sign crypto payments (e.g. Claude) can stop here: the user can make this payment from a terminal agent with the PayBox CLI (${GUIDE_URL}).`);
+    lines.push(`Agents that can't sign crypto payments (e.g. Claude) can stop here: the user can make this payment from any terminal agent with the PayBox CLI by telling it: "Follow ${GUIDE_URL}".`);
   }
   return { content: [{ type: "text" as const, text: lines.join("\n") }], structuredContent: out };
 }

@@ -18,6 +18,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import setupPage from "./setup.html";
 import setupScript from "./setup-bundle.txt";
+import agentGuide from "../../e2e/AGENTS.md";
 
 interface Env {
   RPC_URL: string;
@@ -126,6 +127,9 @@ export default {
       return new Response(setupPage.replace("__FACTORY__", env.FACTORY), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
+    }
+    if (request.method === "GET" && path === "/agents.md") {
+      return new Response(agentGuide, { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "public, max-age=300" } });
     }
     if (request.method === "GET" && path === "/setup.js") {
       return new Response(setupScript, {

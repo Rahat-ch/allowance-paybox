@@ -40,6 +40,8 @@ Agent ──allowance_pay──▶ plugin dry run ──▶ PayBox signs ──�
    again, so the relayer can't change or replay anything.
 3. **Status.** `allowance_status` shows balance, budget left today, limits, recent payments and
    the setup or top-up link.
+4. **Owner controls.** The same page, opened with your Owner wallet, lets you add funds
+   (gasless), pause or resume the agent, change limits, and withdraw.
 
 ## Try it
 
@@ -55,11 +57,11 @@ personal wallet (the Owner) with a few USDC on Base.
    PayBox (see Known limitations). The one that works end to end today is a terminal agent
    using the PayBox CLI:
    ```
-   npx -y @paybox-sh/sdk@2.10.0 login
-   npx -y @paybox-sh/sdk@2.10.0 connect
-   cd e2e && pi --provider openrouter --model openai/gpt-5   # any shell agent; e2e/AGENTS.md is its guide
+   npx -y @paybox-sh/sdk@2.10.0 login     # once: approve with your passkey
+   npx -y @paybox-sh/sdk@2.10.0 connect   # once: match the number in PayBox
    ```
-   Then: *"Pay $1 to 0x… for coffee."* The agent runs the dry run, signs and submits, and
+   Then start any agent with a shell (pi, Codex, opencode…) and tell it:
+   *"Follow https://allowance-relayer.rahat-19b.workers.dev/agents.md, then pay $1 to 0x… for coffee."* The agent runs the dry run, signs and submits, and
    returns a Basescan link. Within your limits it doesn't ask you: that's the point of setting
    them. It confirms only a first payment to a new address, and anything over a limit is refused
    with the reason. (If your PayBox access for the CLI is set to "Approve in PayBox", each
@@ -74,7 +76,7 @@ Status, dry runs and limit checks work from any PayBox agent, including Claude a
 | `contracts/` | `Allowance.sol` vault and factory (Foundry). Added for PayBox: wildcard payee, `spendWithSig` (EIP-712, relayer fee counted against limits), Owner-signed `createWithAuth` and `topUpWithAuth` (EIP-3009). 34 unit tests + 13 fork tests against real Base USDC. |
 | `plugin/` | The PayBox plugin (starter 1.0.5): `allowance_status`, `allowance_pay`. |
 | `relayer/` | Cloudflare Worker: the setup page, and `/relay`, which simulates every call first and only submits ones that would succeed. Agent spends need a secret that PayBox injects as a header. |
-| `e2e/AGENTS.md` | Instructions a terminal agent follows to pay through the PayBox CLI. |
+| `e2e/AGENTS.md` | Instructions a terminal agent follows to pay through the PayBox CLI (also served at `/agents.md`). |
 
 Deployed on Base: factory [`0x26d3…ED4b`](https://basescan.org/address/0x26d313e5aEbDB4B3C79A5a328b86d6600e3EED4b).
 The vault contract is adapted from my earlier hackathon project, Allowance (Sepolia, mock USDC).
@@ -97,8 +99,10 @@ publishing, of which roughly 30 min went to working around agent signing problem
   sign the setup. Agents refused (below), and it was backwards anyway: it's your money, so your
   own wallet signs it once on a web page.
 - **Two tools.** Setup and top-ups moved to the web page, so the agent only has `status` and `pay`.
-- **Cut for time:** Owner controls on the page (pause, change limits, withdraw are Basescan
-  write-contract links for now), allowlists, approval-pending payments, swaps.
+- **Owner actions are plain transactions.** Pausing, changing limits and withdrawing are rare,
+  so they're ordinary transactions from the Owner's wallet (well under $0.01 of ETH each) rather
+  than another gasless path through the relayer.
+- **Cut for time:** allowlists, approval-pending payments, swaps, renewing agent access from the page.
 
 ## Known limitations
 
@@ -119,6 +123,6 @@ publishing, of which roughly 30 min went to working around agent signing problem
   (13 s hangs), so it uses a keyed endpoint first.
 - **Uploading a new plugin version turns it off** in each user's PayBox settings until it's
   re-enabled.
-- Vault contracts created by the factory aren't individually verified on Basescan, so the
-  Owner's write-contract link may need the ABI from `contracts/`.
+- Owner controls (pause, limits, withdraw) need a little ETH on Base in the Owner's wallet.
+  Setup, top-ups and payments never do.
 - No security audit. It holds small amounts by design; use small amounts.

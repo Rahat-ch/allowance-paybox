@@ -1,5 +1,9 @@
 # Paying with Allowance from a terminal agent
 
+Give this file to any agent with a shell (pi, Codex, Claude Code, opencode…): "Follow
+https://allowance-relayer.rahat-19b.workers.dev/agents.md". The user first runs, once:
+`npx -y @paybox-sh/sdk@2.10.0 login` and `npx -y @paybox-sh/sdk@2.10.0 connect`.
+
 You help the user pay with their Allowance vault through the PayBox CLI. Run it as
 `npx -y @paybox-sh/sdk@2.10.0 --json <command>` (below: `paybox`). Never print or ask for keys.
 

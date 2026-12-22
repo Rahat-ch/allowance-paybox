@@ -12,6 +12,9 @@ const factoryAbi = parseAbi([
 const vaultAbi = parseAbi([
   "function owner() view returns (address)", "function agentExpiry() view returns (uint64)",
   `function policy() view returns ${policyT}`, "function available() view returns (uint256)",
+  "function paused() view returns (bool)", "function pause()", "function unpause()",
+  `function setPolicy(${policyT} p)`, "function withdraw(address to, uint256 amount)",
+  "error NotOwner()", "error InvalidPolicy()", "error InsufficientFree(uint256 requested, uint256 free)",
 ]);
 const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);
 const pub = createPublicClient({ chain: base, transport: http("https://base-rpc.publicnode.com") });
@@ -25,7 +28,7 @@ const RECEIVE = [
 ];
 const USDC_DOMAIN = { name: "USD Coin", version: "2", chainId: 8453, verifyingContract: USDC };
 
-let agent = null, owner = null, wallet = null, vault = null;
+let agent = null, owner = null, wallet = null, vault = null, paused = false, policyNow = null;
 
 const fromUrl = new URLSearchParams(location.search).get("agent");
 if (fromUrl && isAddress(fromUrl)) { agent = getAddress(fromUrl); $("agentShow").textContent = agent; }
@@ -55,18 +58,29 @@ async function refresh() {
   $("create").disabled = false; $("topup").disabled = false;
   if (owner === agent) { say("createMsg", "Connect your own wallet, not the agent's: the Owner must be a different wallet.", false); $("create").disabled = true; }
   if (vault) {
-    const [vOwner, exp, pol, left, bal] = await Promise.all([
+    const [vOwner, exp, pol, left, bal, isPaused] = await Promise.all([
       pub.readContract({ address: vault, abi: vaultAbi, functionName: "owner" }),
       pub.readContract({ address: vault, abi: vaultAbi, functionName: "agentExpiry" }),
       pub.readContract({ address: vault, abi: vaultAbi, functionName: "policy" }),
       pub.readContract({ address: vault, abi: vaultAbi, functionName: "available" }),
       pub.readContract({ address: USDC, abi: erc20, functionName: "balanceOf", args: [vault] }),
+      pub.readContract({ address: vault, abi: vaultAbi, functionName: "paused" }),
     ]);
     $("vaultLink").textContent = short(vault); $("vaultLink").href = `https://basescan.org/address/${vault}`;
-    $("writeLink").href = `https://basescan.org/address/${vault}#writeContract`;
     $("vOwner").textContent = vOwner === owner ? `${short(vOwner)} (you)` : short(vOwner);
     $("vBal").textContent = usd(bal); $("vLeft").textContent = `${usd(left)} of ${usd(pol[0])}`;
     $("vCeil").textContent = usd(pol[2]); $("vExp").textContent = new Date(Number(exp) * 1000).toLocaleDateString();
+    const isOwner = vOwner === owner;
+    $("ownerCard").hidden = !isOwner;
+    if (isOwner) {
+      paused = isPaused; policyNow = pol;
+      $("vState").textContent = isPaused ? "Paused" : "Active";
+      $("pauseBtn").textContent = isPaused ? "Resume the agent" : "Pause the agent";
+      if (!$("newCap").value) { $("newCap").value = formatUnits(pol[0], 6); $("newCeil").value = formatUnits(pol[2], 6); $("newRate").value = String(pol[3]); }
+      if (!$("wdAmt").value) $("wdAmt").value = formatUnits(bal, 6);
+    }
+  } else {
+    $("ownerCard").hidden = true;
   }
 }
 
@@ -126,4 +140,41 @@ $("topup").onclick = async () => {
     say("topMsg", `Added ${usd(amount)}.`, true);
   } catch (e) { say("topMsg", e.shortMessage ?? e.message, false); }
   $("topup").disabled = false;
+};
+
+// ---------------------------------------------------------------- Owner controls (transactions from the Owner's wallet)
+
+async function ownerTx(label, functionName, args, btn) {
+  $(btn).disabled = true;
+  try {
+    say("ownerMsg", `Confirm in your wallet: ${label}.`);
+    const hash = await wallet.writeContract({ address: vault, abi: vaultAbi, functionName, args });
+    await confirm(hash, "ownerMsg");
+    await refresh();
+    say("ownerMsg", `Done: ${label}.`, true);
+  } catch (e) {
+    const name = e.walk?.((x) => x?.data?.errorName)?.data?.errorName;
+    say("ownerMsg", name === "InsufficientFree" ? "That's more than the vault holds." : name === "InvalidPolicy" ? "Those limits aren't valid: per payment must be above $0 and no more than the daily cap." : /insufficient funds/i.test(e.message) ? "Your wallet needs a little ETH on Base for this transaction." : (e.shortMessage ?? e.message), false);
+  }
+  $(btn).disabled = false;
+}
+
+$("pauseBtn").onclick = () => ownerTx(paused ? "resume the agent" : "pause the agent", paused ? "unpause" : "pause", [], "pauseBtn");
+
+$("policyBtn").onclick = () => {
+  try {
+    const cap = dollars("newCap"), ceiling = dollars("newCeil"), rate = Number($("newRate").value);
+    if (ceiling === 0n || ceiling > cap) throw new Error("Per payment must be above $0 and no more than the daily cap.");
+    if (!(rate >= 1 && rate <= 100 && Number.isInteger(rate))) throw new Error("Payments per hour must be 1 to 100.");
+    ownerTx(`set limits to ${usd(cap)}/day, ${usd(ceiling)} per payment, ${rate}/hour`, "setPolicy",
+      [{ dailyCap: cap, autoLimit: ceiling, hardCeiling: ceiling, velocityLimit: rate }], "policyBtn");
+  } catch (e) { say("ownerMsg", e.message, false); }
+};
+
+$("wdBtn").onclick = () => {
+  try {
+    const amount = dollars("wdAmt");
+    if (amount === 0n) throw new Error("Enter an amount above $0.");
+    ownerTx(`withdraw ${usd(amount)} to ${short(owner)}`, "withdraw", [owner, amount], "wdBtn");
+  } catch (e) { say("ownerMsg", e.message, false); }
 };

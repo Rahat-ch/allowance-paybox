@@ -70,8 +70,24 @@
     <div class="row"><span>Agent access until</span><span id="vExp"></span></div>
     <label for="topAmt">Add funds (USDC)</label><input id="topAmt" value="5" inputmode="decimal">
     <button id="topup" disabled>Sign and add funds</button>
-    <p class="note">Fee $0.01. To change limits, pause or withdraw, use the vault's <a id="writeLink" target="_blank" rel="noopener">Owner functions</a> from your wallet.</p>
+    <p class="note">Fee $0.01, no ETH needed.</p>
     <div class="msg" id="topMsg"></div>
+  </div>
+
+  <div class="card" id="ownerCard" hidden>
+    <strong>Owner controls</strong>
+    <div class="row"><span>Agent payments</span><span id="vState"></span></div>
+    <button id="pauseBtn">Pause the agent</button>
+    <div class="grid">
+      <div><label for="newCap">Daily cap (USDC)</label><input id="newCap" inputmode="decimal"></div>
+      <div><label for="newCeil">Per payment (USDC)</label><input id="newCeil" inputmode="decimal"></div>
+      <div><label for="newRate">Payments per hour</label><input id="newRate" inputmode="numeric"></div>
+    </div>
+    <button id="policyBtn">Save limits</button>
+    <label for="wdAmt">Withdraw to your wallet (USDC)</label><input id="wdAmt" inputmode="decimal">
+    <button id="wdBtn">Withdraw</button>
+    <p class="note">These are transactions from your wallet, so they need a little ETH on Base (well under $0.01 each). Only the Owner can do them; the agent never can.</p>
+    <div class="msg" id="ownerMsg"></div>
   </div>
 </main>
 
