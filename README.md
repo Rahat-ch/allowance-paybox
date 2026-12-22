@@ -59,12 +59,10 @@ personal wallet (the Owner) with a few USDC on Base.
 3. **Pay from an agent.** Payments need an agent that will sign a real USDC payment through
    PayBox (see Known limitations). The one that works end to end today is a terminal agent
    using the PayBox CLI:
-   ```
-   npx -y @paybox-sh/sdk@2.10.0 login     # once: approve with your passkey
-   npx -y @paybox-sh/sdk@2.10.0 connect   # once: match the number in PayBox
-   ```
-   Then start any agent with a shell (pi, Codex, opencode…) and tell it:
-   *"Follow https://allowance-relayer.rahat-19b.workers.dev/agents.md, then pay $1 to 0x… for coffee."* The agent runs the dry run, signs and submits, and
+   Tell any agent with a shell (Hermes, pi, Codex, opencode…):
+   *"Follow https://allowance-relayer.rahat-19b.workers.dev/agents.md, then pay $1 to 0x… for coffee."*
+   The first time, the agent logs itself in to PayBox and sends you two links to approve
+   (your passkey, then a number to match in PayBox). The agent runs the dry run, signs and submits, and
    returns a Basescan link. Within your limits it doesn't ask you: that's the point of setting
    them. It confirms only a first payment to a new address, and anything over a limit is refused
    with the reason. (If your PayBox access for the CLI is set to "Approve in PayBox", each

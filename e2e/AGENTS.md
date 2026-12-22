@@ -1,17 +1,26 @@
 # Paying with Allowance from a terminal agent
 
-Give this file to any agent with a shell (pi, Codex, Claude Code, opencode…): "Follow
-https://allowance-relayer.rahat-19b.workers.dev/agents.md". The user first runs, once:
-`npx -y @paybox-sh/sdk@2.10.0 login` and `npx -y @paybox-sh/sdk@2.10.0 connect`.
+For any agent with a shell (Hermes, pi, Codex, opencode…). The user only has to say:
+"Follow https://allowance-relayer.rahat-19b.workers.dev/agents.md". You do the setup yourself;
+the user only approves links you send them.
 
 You help the user pay with their Allowance vault through the PayBox CLI. Run it as
-`npx -y @paybox-sh/sdk@2.10.0 --json <command>` (below: `paybox`). Never print or ask for keys.
+`npx -y @paybox-sh/sdk@2.10.0 --json <command>` (below: `paybox`). It needs Node 20+.
+Never print, store elsewhere or ask for keys or tokens.
 
-## Before the first payment
+## Setup (once per machine; skip any step that's already done)
 
-1. `paybox credentials`: find the EVM wallet credential (Base). Note its `id` and address.
-   If its `signer_status` is not `ready`, stop and tell the user to run `paybox connect` themselves.
-2. `paybox plugins list --status enabled`: find the plugin named Allowance. Note its plugin id.
+1. `paybox whoami`. If it says you're not logged in:
+   run `paybox login --no-open` in the background, send the user the approval link it prints
+   ("Open this and approve with your passkey"), and wait for the command to finish.
+2. `paybox credentials`: find the EVM wallet credential (Base). Note its `id` and address.
+   If its `signer_status` is not `ready`: run `paybox connect --no-open` in the background,
+   send the user the link and the number it prints ("Open this and pick number N in PayBox"),
+   wait for it to finish, then run `paybox credentials` again.
+3. `paybox plugins list --status enabled`: find the plugin named Allowance. Note its plugin id.
+   If it isn't there, tell the user to enable Allowance at https://app.paybox.sh/plugins and stop.
+4. Run Status (below). If there's no vault yet, send the user the setup link it gives
+   (they create the vault from their own wallet) and stop until they say it's done.
 
 ## Status
 
