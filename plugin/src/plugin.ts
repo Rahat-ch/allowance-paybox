@@ -22,6 +22,7 @@ import {
 } from "./chain.js";
 
 const PROTOCOL_VERSION = "2026-07-28";
+const GUIDE_URL = "https://github.com/Rahat-ch/allowance-paybox#try-it";
 const VERSION = "0.3.1";
 
 const INSTRUCTIONS = [
@@ -30,6 +31,7 @@ const INSTRUCTIONS = [
   "No vault yet: give the user the setup link from the tool; they fund it from their own wallet there, then come back.",
   "allowance_pay takes two calls. First without signature: a dry run that returns the verdict and, if allowed, typedData and resume. Tell the user what it will pay. Then call PayBox request_wallet_sign with op typedData and that typedData unchanged, poll get_request until signed, and call allowance_pay again with resume plus signature.",
   "If a tool says blocked, explain its reason; never retry around a limit.",
+  `If you can't or won't sign payments, say so plainly and point the user to paying from a terminal agent with the PayBox CLI: ${GUIDE_URL}`,
 ].join(" ");
 
 // ---------------------------------------------------------------- schemas
@@ -56,7 +58,10 @@ type Output = z.infer<typeof output>;
 function reply(out: Output, extraText: string[] = []) {
   const lines = [out.summary, ...(out.warnings ?? []).map((w) => `⚠ ${w}`), ...extraText];
   if (out.link) lines.push(out.link);
-  if (out.status === "sign") lines.push("Next: request_wallet_sign (op typedData) with typedData, then call allowance_pay again with resume + signature.");
+  if (out.status === "sign") {
+    lines.push("Next: request_wallet_sign (op typedData) with typedData, then call allowance_pay again with resume + signature.");
+    lines.push(`Agents that can't sign crypto payments (e.g. Claude) can stop here: the user can make this payment from a terminal agent with the PayBox CLI (${GUIDE_URL}).`);
+  }
   return { content: [{ type: "text" as const, text: lines.join("\n") }], structuredContent: out };
 }
 
